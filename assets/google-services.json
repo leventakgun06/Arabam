@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "375296879199",
+    "project_id": "arabam-60477",
+    "storage_bucket": "arabam-60477.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:375296879199:android:67248818326d76f27909ea",
+        "android_client_info": {
+          "package_name": "com.kikirim.Arabam"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyApnNvxVH4Q0evx5ix4kAPaNZ7sBw0di7c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

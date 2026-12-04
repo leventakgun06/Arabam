@@ -3,6 +3,7 @@ import {
   getCloudUserId,
   getVehicleSubcollection,
   getVehicleSubdocument,
+  waitForAuthReady,
 } from "@/services/cloudStorage";
 import type { MaintenanceRecord } from "@/types/maintenance";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -83,6 +84,8 @@ async function writeRecords(records: MaintenanceRecord[]): Promise<void> {
 export async function getMaintenanceRecords(
   vehicleId: string,
 ): Promise<MaintenanceRecord[]> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
 
   if (!uid) {
@@ -140,24 +143,14 @@ export async function getMaintenanceRecords(
 }
 
 /**
- * Misafir alanındaki bakım kayıtlarını getirir.
- * Yalnızca kullanıcının onayladığı veri aktarımında kullanılır.
- */
-export async function getGuestMaintenanceRecords(
-  vehicleId: string,
-): Promise<MaintenanceRecord[]> {
-  const records = await readRecords(STORAGE_KEY);
-
-  return records.filter((record) => record.vehicleId === vehicleId);
-}
-
-/**
  * Bakım kaydını yerel alana ve doğrulanmış kullanıcının
  * Firebase hesabına kaydeder.
  */
 export async function saveMaintenanceRecord(
   record: MaintenanceRecord,
 ): Promise<void> {
+  await waitForAuthReady();
+
   const normalizedRecord = normalizeRecord(record);
   const uid = getCloudUserId();
 
@@ -192,6 +185,8 @@ export async function saveMaintenanceRecord(
  * Bakım kaydını Firebase'den ve yerel alandan siler.
  */
 export async function deleteMaintenanceRecord(recordId: string): Promise<void> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
   const records = await readRecords(getStorageKey());
 

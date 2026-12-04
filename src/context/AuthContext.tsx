@@ -22,6 +22,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -29,15 +30,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let authChangeVersion = 0;
 
     const unsubscribe = observeAuthState(async (currentUser) => {
+      console.log(
+        "[AUTH DURUMU]",
+        currentUser ? currentUser.email : "Oturum yok",
+        currentUser?.emailVerified,
+      );
       const currentVersion = ++authChangeVersion;
-
-      if (isMounted) {
-        setIsLoading(true);
-      }
 
       if (!currentUser) {
         if (isMounted) {
           setUser(null);
+          setIsEmailVerified(false);
           setIsLoading(false);
         }
         return;
@@ -57,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const latestUser = auth.currentUser;
 
       setUser(latestUser);
+      setIsEmailVerified(latestUser?.emailVerified === true);
       setIsLoading(false);
     });
 
@@ -90,17 +94,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (!latestUser || latestUser.uid !== targetUser.uid) {
         setUser(latestUser);
+        setIsEmailVerified(latestUser?.emailVerified === true);
         return false;
       }
 
       setUser(latestUser);
 
-      return latestUser.emailVerified === true;
+      const verified = latestUser.emailVerified === true;
+      setIsEmailVerified(verified);
+
+      return verified;
     },
     [],
   );
-
-  const isEmailVerified = user?.emailVerified === true;
 
   return (
     <AuthContext.Provider

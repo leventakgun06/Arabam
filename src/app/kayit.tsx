@@ -91,18 +91,22 @@ export default function KayitScreen() {
       );
       return;
     }
-
+    console.log("[KAYIT] İşlem başladı");
     setLoading(true);
 
     try {
       const user = await registerWithEmail(normalizedEmail, password);
+      console.log("[KAYIT] Firebase hesabı oluşturuldu:", user.uid);
 
       await updateProfile(user, {
         displayName: normalizedName,
       });
+      console.log("[KAYIT] Profil güncellendi");
 
       setVerificationUser(user);
+      console.log("[KAYIT] Doğrulama ekranı açılacak");
     } catch (error) {
+      console.log("[KAYIT] HATA:", error);
       Alert.alert("Kayıt Başarısız", getAuthErrorMessage(error));
     } finally {
       setLoading(false);
@@ -134,11 +138,13 @@ export default function KayitScreen() {
     setLoading(true);
 
     try {
+      console.log("[DOĞRULAMA] Kontrol butonuna basıldı");
+
       const isVerified = await refreshUser(verificationUser);
 
-      if (isVerified) {
-        setVerificationUser(null);
+      console.log("[DOĞRULAMA] Sonuç:", isVerified);
 
+      if (isVerified) {
         Alert.alert(
           "Hesabınız Doğrulandı",
           "ARABAM'a hoş geldiniz. Hesabınız artık kullanıma hazır.",

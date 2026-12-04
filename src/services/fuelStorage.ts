@@ -1,24 +1,36 @@
-
-import type { FuelRecord } from "@/types/fuel";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { auth } from "@/firebase/firebaseConfig";
-import {
-  deleteDoc,
-  getDocs,
-  setDoc,
-} from "firebase/firestore";
 import {
   getCloudUserId,
   getVehicleSubcollection,
   getVehicleSubdocument,
+  waitForAuthReady,
 } from "@/services/cloudStorage";
 import { getVehicleStorage } from "@/services/vehicleStorage";
+import type { FuelRecord } from "@/types/fuel";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { deleteDoc, getDocs, setDoc } from "firebase/firestore";
 
 const STORAGE_KEY = "@arabam/fuel/v1";
 
 function getStorageKey(): string {
   const uid = auth.currentUser?.uid;
   return uid ? `${STORAGE_KEY}/users/${uid}` : STORAGE_KEY;
+}
+
+function cleanForFirestore(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(cleanForFirestore);
+  }
+
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, item]) => item !== undefined)
+        .map(([key, item]) => [key, cleanForFirestore(item)]),
+    );
+  }
+
+  return value;
 }
 
 function calculateFuelMetrics(records: FuelRecord[]): FuelRecord[] {
@@ -80,16 +92,12 @@ async function readRecords(key: string): Promise<FuelRecord[]> {
 }
 
 async function writeRecords(records: FuelRecord[]): Promise<void> {
-  await AsyncStorage.setItem(
-    getStorageKey(),
-    JSON.stringify(records),
-  );
+  await AsyncStorage.setItem(getStorageKey(), JSON.stringify(records));
 }
 
 function sortRecords(records: FuelRecord[]): FuelRecord[] {
   return [...records].sort(
-    (a, b) =>
-      new Date(b.date).getTime() - new Date(a.date).getTime(),
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
   );
 }
 
@@ -97,9 +105,9 @@ function sortRecords(records: FuelRecord[]): FuelRecord[] {
  * Yakıt kayıtlarını getirir.
  * Doğrulanmış kullanıcıda Firebase önceliklidir.
  */
-export async function getFuelRecords(
-  vehicleId: string,
-): Promise<FuelRecord[]> {
+export async function getFuelRecords(vehicleId: string): Promise<FuelRecord[]> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
 
   if (!uid) {
@@ -135,7 +143,7 @@ export async function getFuelRecords(
         for (const record of calculatedRecords) {
           await setDoc(
             getVehicleSubdocument(uid, vehicleId, "fuel", record.id),
-            record as unknown as Record<string, unknown>,
+            cleanForFirestore(record) as Record<string, unknown>,
           );
         }
 
@@ -147,10 +155,7 @@ export async function getFuelRecords(
       (record) => record.vehicleId !== vehicleId,
     );
 
-    await writeRecords([
-      ...otherVehicleRecords,
-      ...cloudRecords,
-    ]);
+    await writeRecords([...otherVehicleRecords, ...cloudRecords]);
 
     return sortRecords(cloudRecords);
   } catch (error) {
@@ -168,27 +173,11 @@ export async function getFuelRecords(
 }
 
 /**
- * Misafir alanındaki yakıt kayıtlarını getirir.
- * Kullanıcının onayladığı veri aktarımında kullanılır.
- */
-export async function getGuestFuelRecords(
-  vehicleId: string,
-): Promise<FuelRecord[]> {
-  const records = await readRecords(STORAGE_KEY);
-
-  return sortRecords(
-    calculateFuelMetrics(
-      records.filter((record) => record.vehicleId === vehicleId),
-    ),
-  );
-}
-
-/**
  * Yakıt kaydını Firebase'e ve yerel önbelleğe kaydeder.
  */
-export async function saveFuelRecord(
-  record: FuelRecord,
-): Promise<void> {
+export async function saveFuelRecord(record: FuelRecord): Promise<void> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
   const records = await readRecords(getStorageKey());
 
@@ -216,28 +205,20 @@ export async function saveFuelRecord(
   // Doğrulanmış kullanıcıda önce Firebase'e yaz.
   if (uid) {
     await setDoc(
-      getVehicleSubdocument(
-        uid,
-        record.vehicleId,
-        "fuel",
-        record.id,
-      ),
-      updatedRecord as unknown as Record<string, unknown>,
+      getVehicleSubdocument(uid, record.vehicleId, "fuel", record.id),
+      cleanForFirestore(updatedRecord) as Record<string, unknown>,
     );
   }
 
-  await writeRecords([
-    ...otherRecords,
-    ...updatedVehicleRecords,
-  ]);
+  await writeRecords([...otherRecords, ...updatedVehicleRecords]);
 }
 
 /**
  * Yakıt kaydını Firebase'den ve yerel alandan siler.
  */
-export async function deleteFuelRecord(
-  recordId: string,
-): Promise<void> {
+export async function deleteFuelRecord(recordId: string): Promise<void> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
   const records = await readRecords(getStorageKey());
 
@@ -245,14 +226,7 @@ export async function deleteFuelRecord(
     const vehicleStorage = await getVehicleStorage();
 
     for (const vehicle of vehicleStorage.vehicles) {
-      await deleteDoc(
-        getVehicleSubdocument(
-          uid,
-          vehicle.id,
-          "fuel",
-          recordId,
-        ),
-      );
+      await deleteDoc(getVehicleSubdocument(uid, vehicle.id, "fuel", recordId));
     }
   }
 
@@ -269,6 +243,8 @@ export async function deleteFuelRecord(
 export async function deleteFuelRecordsByVehicle(
   vehicleId: string,
 ): Promise<void> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
 
   if (uid) {

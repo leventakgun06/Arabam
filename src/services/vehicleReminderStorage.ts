@@ -1,17 +1,13 @@
-
 import { auth } from "@/firebase/firebaseConfig";
-import type { VehicleReminderRecord } from "@/types/vehicleReminder";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import {
-  deleteDoc,
-  getDocs,
-  setDoc,
-} from "firebase/firestore";
 import {
   getCloudUserId,
   getVehicleSubcollection,
   getVehicleSubdocument,
+  waitForAuthReady,
 } from "@/services/cloudStorage";
+import type { VehicleReminderRecord } from "@/types/vehicleReminder";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { deleteDoc, getDocs, setDoc } from "firebase/firestore";
 
 const STORAGE_KEY = "@arabam/vehicle-reminders/v1";
 
@@ -37,9 +33,7 @@ function cleanForFirestore(value: unknown): unknown {
   return value;
 }
 
-async function readRecords(
-  key: string,
-): Promise<VehicleReminderRecord[]> {
+async function readRecords(key: string): Promise<VehicleReminderRecord[]> {
   try {
     const storedData = await AsyncStorage.getItem(key);
 
@@ -56,13 +50,8 @@ async function readRecords(
   }
 }
 
-async function writeRecords(
-  records: VehicleReminderRecord[],
-): Promise<void> {
-  await AsyncStorage.setItem(
-    getStorageKey(),
-    JSON.stringify(records),
-  );
+async function writeRecords(records: VehicleReminderRecord[]): Promise<void> {
+  await AsyncStorage.setItem(getStorageKey(), JSON.stringify(records));
 }
 
 /**
@@ -72,14 +61,14 @@ async function writeRecords(
 export async function getVehicleReminders(
   vehicleId: string,
 ): Promise<VehicleReminderRecord[]> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
 
   if (!uid) {
     const records = await readRecords(getStorageKey());
 
-    return records.filter(
-      (record) => record.vehicleId === vehicleId,
-    );
+    return records.filter((record) => record.vehicleId === vehicleId);
   }
 
   const localRecords = await readRecords(getStorageKey());
@@ -103,12 +92,7 @@ export async function getVehicleReminders(
       if (localVehicleRecords.length > 0) {
         for (const reminder of localVehicleRecords) {
           await setDoc(
-            getVehicleSubdocument(
-              uid,
-              vehicleId,
-              "reminders",
-              reminder.type,
-            ),
+            getVehicleSubdocument(uid, vehicleId, "reminders", reminder.type),
             cleanForFirestore(reminder) as Record<string, unknown>,
           );
         }
@@ -121,10 +105,7 @@ export async function getVehicleReminders(
       (record) => record.vehicleId !== vehicleId,
     );
 
-    await writeRecords([
-      ...otherVehicleRecords,
-      ...cloudRecords,
-    ]);
+    await writeRecords([...otherVehicleRecords, ...cloudRecords]);
 
     return cloudRecords;
   } catch (error) {
@@ -133,24 +114,8 @@ export async function getVehicleReminders(
       error,
     );
 
-    return localRecords.filter(
-      (record) => record.vehicleId === vehicleId,
-    );
+    return localRecords.filter((record) => record.vehicleId === vehicleId);
   }
-}
-
-/**
- * Misafir alanındaki hatırlatıcıları getirir.
- * Yalnızca kullanıcının onayladığı veri aktarımında kullanılır.
- */
-export async function getGuestVehicleReminders(
-  vehicleId: string,
-): Promise<VehicleReminderRecord[]> {
-  const records = await readRecords(STORAGE_KEY);
-
-  return records.filter(
-    (record) => record.vehicleId === vehicleId,
-  );
 }
 
 /**
@@ -160,6 +125,8 @@ export async function getGuestVehicleReminders(
 export async function saveVehicleReminder(
   reminder: VehicleReminderRecord,
 ): Promise<void> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
 
   if (uid) {
@@ -178,8 +145,7 @@ export async function saveVehicleReminder(
 
   const existingIndex = records.findIndex(
     (item) =>
-      item.vehicleId === reminder.vehicleId &&
-      item.type === reminder.type,
+      item.vehicleId === reminder.vehicleId && item.type === reminder.type,
   );
 
   const updatedRecords = [...records];
@@ -200,24 +166,18 @@ export async function deleteVehicleReminder(
   vehicleId: string,
   type: VehicleReminderRecord["type"],
 ): Promise<void> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
 
   if (uid) {
-    await deleteDoc(
-      getVehicleSubdocument(
-        uid,
-        vehicleId,
-        "reminders",
-        type,
-      ),
-    );
+    await deleteDoc(getVehicleSubdocument(uid, vehicleId, "reminders", type));
   }
 
   const records = await readRecords(getStorageKey());
 
   const updatedRecords = records.filter(
-    (record) =>
-      !(record.vehicleId === vehicleId && record.type === type),
+    (record) => !(record.vehicleId === vehicleId && record.type === type),
   );
 
   await writeRecords(updatedRecords);
@@ -229,6 +189,8 @@ export async function deleteVehicleReminder(
 export async function deleteVehicleRemindersByVehicle(
   vehicleId: string,
 ): Promise<void> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
 
   if (uid) {

@@ -1,17 +1,13 @@
-
-import type { ExpenseRecord } from "@/types/expense";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { auth } from "@/firebase/firebaseConfig";
-import {
-  deleteDoc,
-  getDocs,
-  setDoc,
-} from "firebase/firestore";
 import {
   getCloudUserId,
   getVehicleSubcollection,
   getVehicleSubdocument,
+  waitForAuthReady,
 } from "@/services/cloudStorage";
+import type { ExpenseRecord } from "@/types/expense";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { deleteDoc, getDocs, setDoc } from "firebase/firestore";
 
 const STORAGE_KEY = "@arabam/expenses/v1";
 
@@ -45,9 +41,7 @@ async function readRecords(key: string): Promise<ExpenseRecord[]> {
 
     const parsed: unknown = JSON.parse(stored);
 
-    return Array.isArray(parsed)
-      ? (parsed as ExpenseRecord[])
-      : [];
+    return Array.isArray(parsed) ? (parsed as ExpenseRecord[]) : [];
   } catch (error) {
     console.error("Masraf kayıtları alınamadı:", error);
     return [];
@@ -55,10 +49,7 @@ async function readRecords(key: string): Promise<ExpenseRecord[]> {
 }
 
 async function writeRecords(records: ExpenseRecord[]): Promise<void> {
-  await AsyncStorage.setItem(
-    getStorageKey(),
-    JSON.stringify(records),
-  );
+  await AsyncStorage.setItem(getStorageKey(), JSON.stringify(records));
 }
 
 /**
@@ -68,14 +59,14 @@ async function writeRecords(records: ExpenseRecord[]): Promise<void> {
 export async function getExpenseRecords(
   vehicleId: string,
 ): Promise<ExpenseRecord[]> {
+  await waitForAuthReady();
+
   const uid = getCloudUserId();
 
   if (!uid) {
     const records = await readRecords(getStorageKey());
 
-    return records.filter(
-      (record) => record.vehicleId === vehicleId,
-    );
+    return records.filter((record) => record.vehicleId === vehicleId);
   }
 
   const localRecords = await readRecords(getStorageKey());
@@ -99,12 +90,7 @@ export async function getExpenseRecords(
       if (localVehicleRecords.length > 0) {
         for (const record of localVehicleRecords) {
           await setDoc(
-            getVehicleSubdocument(
-              uid,
-              vehicleId,
-              "expenses",
-              record.id,
-            ),
+            getVehicleSubdocument(uid, vehicleId, "expenses", record.id),
             cleanForFirestore(record) as Record<string, unknown>,
           );
         }
@@ -117,10 +103,7 @@ export async function getExpenseRecords(
       (record) => record.vehicleId !== vehicleId,
     );
 
-    await writeRecords([
-      ...otherVehicleRecords,
-      ...cloudRecords,
-    ]);
+    await writeRecords([...otherVehicleRecords, ...cloudRecords]);
 
     return cloudRecords;
   } catch (error) {
@@ -129,44 +112,22 @@ export async function getExpenseRecords(
       error,
     );
 
-    return localRecords.filter(
-      (record) => record.vehicleId === vehicleId,
-    );
+    return localRecords.filter((record) => record.vehicleId === vehicleId);
   }
-}
-
-/**
- * Misafir alanındaki masraf kayıtlarını getirir.
- * Yalnızca kullanıcının onayladığı veri aktarımında kullanılır.
- */
-export async function getGuestExpenseRecords(
-  vehicleId: string,
-): Promise<ExpenseRecord[]> {
-  const records = await readRecords(STORAGE_KEY);
-
-  return records.filter(
-    (record) => record.vehicleId === vehicleId,
-  );
 }
 
 /**
  * Masraf kaydını Firebase'e ve yerel önbelleğe kaydeder.
  */
-export async function saveExpenseRecord(
-  record: ExpenseRecord,
-): Promise<void> {
+export async function saveExpenseRecord(record: ExpenseRecord): Promise<void> {
+  await waitForAuthReady();
   try {
     const uid = getCloudUserId();
 
     // Doğrulanmış kullanıcıda önce Firebase'e yaz.
     if (uid) {
       await setDoc(
-        getVehicleSubdocument(
-          uid,
-          record.vehicleId,
-          "expenses",
-          record.id,
-        ),
+        getVehicleSubdocument(uid, record.vehicleId, "expenses", record.id),
         cleanForFirestore(record) as Record<string, unknown>,
       );
     }
@@ -174,9 +135,7 @@ export async function saveExpenseRecord(
     const records = await readRecords(getStorageKey());
 
     const index = records.findIndex(
-      (item) =>
-        item.id === record.id &&
-        item.vehicleId === record.vehicleId,
+      (item) => item.id === record.id && item.vehicleId === record.vehicleId,
     );
 
     const updatedRecords = [...records];
@@ -201,26 +160,21 @@ export async function deleteExpenseRecord(
   vehicleId: string,
   recordId: string,
 ): Promise<void> {
+  await waitForAuthReady();
   try {
     const uid = getCloudUserId();
 
     // Önce Firebase'den sil.
     if (uid) {
       await deleteDoc(
-        getVehicleSubdocument(
-          uid,
-          vehicleId,
-          "expenses",
-          recordId,
-        ),
+        getVehicleSubdocument(uid, vehicleId, "expenses", recordId),
       );
     }
 
     const records = await readRecords(getStorageKey());
 
     const updatedRecords = records.filter(
-      (record) =>
-        !(record.vehicleId === vehicleId && record.id === recordId),
+      (record) => !(record.vehicleId === vehicleId && record.id === recordId),
     );
 
     await writeRecords(updatedRecords);
@@ -236,6 +190,8 @@ export async function deleteExpenseRecord(
 export async function deleteExpenseRecordsByVehicle(
   vehicleId: string,
 ): Promise<void> {
+  await waitForAuthReady();
+  
   const uid = getCloudUserId();
 
   if (uid) {

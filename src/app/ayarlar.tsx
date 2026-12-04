@@ -1,6 +1,14 @@
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
+import { logout } from "@/services/authService";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ThemeColors, useTheme } from "../context/ThemeContext";
 
@@ -12,6 +20,16 @@ export default function AyarlarScreen() {
   const { scaleFont, scaleSize, horizontalPadding } = useResponsiveLayout();
 
   const styles = createStyles(COLORS, scaleFont, scaleSize);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      router.replace("/");
+    } catch (error) {
+      console.error("[ÇIKIŞ] Hata:", error);
+      Alert.alert("Çıkış Başarısız", "Oturum kapatılırken bir hata oluştu.");
+    }
+  };
 
   const renderItem = (
     icon: string,
@@ -162,6 +180,27 @@ export default function AyarlarScreen() {
           "Gizlilik",
           "Gizlilik ve veri kullanımı hakkında",
           () => router.push("/ayarlar/gizlilik" as never),
+        )}
+
+        {renderItem(
+          "🚪",
+          "Çıkış Yap",
+          "Hesabından çıkış yap ve misafir moduna dön",
+          () =>
+            Alert.alert(
+              "Çıkış Yap",
+              "Hesabından çıkış yapmak istiyor musun? Misafir araç kayıtların silinmez.",
+              [
+                { text: "Vazgeç", style: "cancel" },
+                {
+                  text: "Çıkış Yap",
+                  style: "destructive",
+                  onPress: () => {
+                    void handleLogout();
+                  },
+                },
+              ],
+            ),
         )}
 
         <View style={styles.footer}>

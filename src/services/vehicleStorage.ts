@@ -154,14 +154,6 @@ export async function getVehicleStorage(): Promise<VehicleStorage> {
   }
 }
 
-/**
- * Misafir alanındaki araçları getirir.
- * Kullanıcının onaylı veri aktarımında kullanılır.
- */
-export async function getGuestVehicleStorage(): Promise<VehicleStorage> {
-  return readStorage(STORAGE_KEY);
-}
-
 export async function saveVehicle(vehicle: VehicleProfile): Promise<void> {
   await waitForAuthReady();
 
@@ -197,7 +189,11 @@ export async function saveVehicle(vehicle: VehicleProfile): Promise<void> {
   await writeStorage(updatedStorage, storageKey);
 
   if (uid) {
-    await setDoc(getVehicleDocument(uid, vehicle.id), vehicle);
+    const cloudVehicle = Object.fromEntries(
+      Object.entries(vehicle).filter(([, value]) => value !== undefined),
+    );
+
+    await setDoc(getVehicleDocument(uid, vehicle.id), cloudVehicle);
   }
 }
 

@@ -683,7 +683,7 @@ const createStyles = (
     container: {
       flex: 1,
       backgroundColor: COLORS.background,
-      marginBottom: scaleSize(50),
+      marginBottom: scaleSize(0),
     },
     header: {
       flexDirection: "row",

@@ -310,3 +310,7 @@ export async function getPreviewVehicle(): Promise<PreviewVehicle | null> {
     return null;
   }
 }
+
+export async function deletePreviewVehicle(): Promise<void> {
+  await AsyncStorage.removeItem(PREVIEW_VEHICLE_KEY);
+}

@@ -5,6 +5,7 @@ export type FuelRecord = {
   vehicleId: string;
 
   fuelType: FuelType;
+  stationName?: string;
 
   date: string;
 

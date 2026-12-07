@@ -1,3 +1,4 @@
+import { useAuth } from "@/context/AuthContext";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import { logout } from "@/services/authService";
 import { useRouter } from "expo-router";
@@ -15,6 +16,7 @@ import { ThemeColors, useTheme } from "../context/ThemeContext";
 export default function AyarlarScreen() {
   const router = useRouter();
 
+  const { isAuthenticated } = useAuth();
   const { colors: COLORS, theme, setTheme } = useTheme();
 
   const { scaleFont, scaleSize, horizontalPadding } = useResponsiveLayout();
@@ -182,25 +184,43 @@ export default function AyarlarScreen() {
           () => router.push("/ayarlar/gizlilik" as never),
         )}
 
-        {renderItem(
-          "🚪",
-          "Çıkış Yap",
-          "Hesabından çıkış yap ve misafir moduna dön",
-          () =>
-            Alert.alert(
-              "Çıkış Yap",
-              "Hesabından çıkış yapmak istiyor musun? Misafir araç kayıtların silinmez.",
-              [
-                { text: "Vazgeç", style: "cancel" },
-                {
-                  text: "Çıkış Yap",
-                  style: "destructive",
-                  onPress: () => {
-                    void handleLogout();
+        {isAuthenticated ? (
+          renderItem(
+            "🚪",
+            "Çıkış Yap",
+            "Hesabından çıkış yap ve misafir moduna dön",
+            () =>
+              Alert.alert(
+                "Çıkış Yap",
+                "Hesabından çıkış yapmak istiyor musun? Misafir araç kayıtların silinmez.",
+                [
+                  { text: "Vazgeç", style: "cancel" },
+                  {
+                    text: "Çıkış Yap",
+                    style: "destructive",
+                    onPress: () => {
+                      void handleLogout();
+                    },
                   },
-                },
-              ],
-            ),
+                ],
+              ),
+          )
+        ) : (
+          <>
+            {renderItem(
+              "🔑",
+              "Giriş Yap",
+              "Mevcut Arabam hesabına giriş yap",
+              () => router.push("/giris" as never),
+            )}
+
+            {renderItem(
+              "✨",
+              "Ücretsiz Hesap Oluştur",
+              "Ücretsiz hesabını oluştur ve tüm özellikleri kullan",
+              () => router.push("/kayit" as never),
+            )}
+          </>
         )}
 
         <View style={styles.footer}>

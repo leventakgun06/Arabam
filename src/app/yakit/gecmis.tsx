@@ -244,8 +244,8 @@ export default function FuelHistoryScreen() {
             </View>
 
             <View style={styles.recordTitleContainer}>
-              <Text style={styles.recordFuelName}>
-                {fuelLabel(record.fuelType)}
+              <Text style={styles.recordFuelName} numberOfLines={1}>
+                {record.stationName?.trim() || fuelLabel(record.fuelType)}
               </Text>
               <Text style={styles.recordDate}>{formatDate(record.date)}</Text>
             </View>
@@ -315,13 +315,6 @@ export default function FuelHistoryScreen() {
             </Text>
           ) : null}
         </View>
-
-        {record.notes ? (
-          <View style={styles.notesContainer}>
-            <Text style={styles.notesLabel}>AÇIKLAMA</Text>
-            <Text style={styles.notesText}>{record.notes}</Text>
-          </View>
-        ) : null}
 
         <View style={styles.actionRow}>
           <Pressable
@@ -726,20 +719,6 @@ const createStyles = (
       color: COLORS.primary,
       fontSize: scaleFont(11),
       fontWeight: "800",
-    },
-    notesContainer: {
-      marginTop: scaleSize(12),
-    },
-    notesLabel: {
-      color: COLORS.muted,
-      fontSize: scaleFont(9),
-      fontWeight: "800",
-      marginBottom: scaleSize(5),
-    },
-    notesText: {
-      color: COLORS.text,
-      fontSize: scaleFont(12),
-      lineHeight: scaleSize(18),
     },
     actionRow: {
       flexDirection: "row",

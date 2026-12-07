@@ -441,6 +441,23 @@ export default function MaintenanceAdd() {
                   : "Yapılan bakım işlemini kaydet"}
               </Text>
             </View>
+
+            {Platform.OS === "android" && (
+              <Pressable
+                style={[
+                  styles.headerSaveButton,
+                  saving && styles.saveButtonDisabled,
+                ]}
+                onPress={handleSave}
+                disabled={saving}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.headerSaveButtonText}>Kaydet</Text>
+                )}
+              </Pressable>
+            )}
           </View>
 
           <ScrollView
@@ -566,21 +583,25 @@ export default function MaintenanceAdd() {
             ) : null}
           </ScrollView>
 
-          <View style={styles.bottomActions}>
-            <Pressable
-              style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-              onPress={handleSave}
-              disabled={saving}
-            >
-              {saving ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.saveButtonText}>
-                  {isEditing ? "Değişiklikleri Kaydet" : "Bakım Kaydını Kaydet"}
-                </Text>
-              )}
-            </Pressable>
-          </View>
+          {Platform.OS === "ios" && (
+            <View style={styles.bottomActions}>
+              <Pressable
+                style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+                onPress={handleSave}
+                disabled={saving}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.saveButtonText}>
+                    {isEditing
+                      ? "Değişiklikleri Kaydet"
+                      : "Bakım Kaydını Kaydet"}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -613,6 +634,22 @@ const createStyles = (
       alignItems: "center",
       justifyContent: "center",
       marginRight: scaleSize(12),
+    },
+    headerSaveButton: {
+      minWidth: scaleSize(78),
+      height: scaleSize(42),
+      paddingHorizontal: scaleSize(12),
+      borderRadius: scaleSize(12),
+      backgroundColor: COLORS.primary,
+      alignItems: "center",
+      justifyContent: "center",
+      marginLeft: scaleSize(8),
+    },
+
+    headerSaveButtonText: {
+      color: "#FFFFFF",
+      fontSize: scaleFont(14),
+      fontWeight: "800",
     },
     backButtonText: {
       color: COLORS.text,

@@ -8,7 +8,9 @@ import {
 } from "@/services/expenseStorage";
 import { getActiveVehicle } from "@/services/vehicleStorage";
 import { ExpenseCategory, ExpenseRecord } from "@/types/expense";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import DateTimePicker, {
+  DateTimePickerAndroid,
+} from "@react-native-community/datetimepicker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -65,7 +67,6 @@ export default function ExpenseAddScreen() {
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<ExpenseCategory>("other");
-  const [sellerName, setSellerName] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(new Date());
   const [purchaseKm, setPurchaseKm] = useState("");
   const [price, setPrice] = useState("");
@@ -136,9 +137,8 @@ export default function ExpenseAddScreen() {
         if (!active) return;
 
         setExistingRecord(record);
-        setTitle(record.title);
+        setTitle(record.sellerName || record.title);
         setCategory(record.category);
-        setSellerName(record.sellerName);
         setPurchaseDate(new Date(record.purchaseDate));
         setPurchaseKm(
           record.purchaseKm !== null ? String(record.purchaseKm) : "",
@@ -149,7 +149,7 @@ export default function ExpenseAddScreen() {
             ? String(record.laborPrice).replace(".", ",")
             : "",
         );
-        setNotes(record.notes);
+        setNotes(record.notes || (record.sellerName ? record.title : ""));
       } catch {
         Alert.alert("Hata", "Masraf kaydı yüklenemedi.");
         router.back();
@@ -184,20 +184,23 @@ export default function ExpenseAddScreen() {
     }
 
     if (!title.trim()) {
-      Alert.alert("Eksik bilgi", "Lütfen ürün veya parça adını gir.");
+      Alert.alert("Eksik bilgi", "Lütfen satıcı / firma adını gir.");
       return;
     }
 
-    if (parsePrice(price) <= 0) {
-      Alert.alert("Eksik bilgi", "Lütfen geçerli bir ürün fiyatı gir.");
-      return;
-    }
+    const parsedPrice = price.trim() ? parsePrice(price) : 0;
+    const parsedLaborPrice = laborPrice.trim() ? parsePrice(laborPrice) : 0;
 
-    if (
-      (price.trim() && parsePrice(price) < 0) ||
-      (laborPrice.trim() && parsePrice(laborPrice) < 0)
-    ) {
+    if (parsedPrice < 0 || parsedLaborPrice < 0) {
       Alert.alert("Hatalı tutar", "Fiyatlar negatif olamaz.");
+      return;
+    }
+
+    if (parsedPrice === 0 && parsedLaborPrice === 0) {
+      Alert.alert(
+        "Eksik bilgi",
+        "Ürün / parça fiyatı veya montaj / işçilik ücretinden en az birini gir.",
+      );
       return;
     }
 
@@ -225,11 +228,11 @@ export default function ExpenseAddScreen() {
         vehicleId: existingRecord?.vehicleId ?? vehicle.id,
         title: title.trim(),
         category,
-        sellerName: sellerName.trim(),
+        sellerName: "",
         purchaseDate: purchaseDate.toISOString(),
         purchaseKm: km,
-        price: parsePrice(price),
-        laborPrice: laborPrice.trim() ? parsePrice(laborPrice) : null,
+        price: parsedPrice,
+        laborPrice: laborPrice.trim() ? parsedLaborPrice : null,
         notes: notes.trim(),
         createdAt: existingRecord?.createdAt ?? now,
         updatedAt: now,
@@ -251,6 +254,25 @@ export default function ExpenseAddScreen() {
       Alert.alert("Hata", "Masraf kaydedilemedi. Tekrar deneyebilirsin.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openDatePicker = () => {
+    if (Platform.OS === "android") {
+      DateTimePickerAndroid.open({
+        value: purchaseDate,
+        mode: "date",
+        display: "default",
+        design: "material",
+        maximumDate: new Date(),
+        onValueChange: (_, selectedDate) => {
+          if (selectedDate) {
+            setPurchaseDate(selectedDate);
+          }
+        },
+      });
+    } else {
+      setShowDatePicker(true);
     }
   };
 
@@ -278,7 +300,24 @@ export default function ExpenseAddScreen() {
                 : "Aracına aldığın ürün ve parçaları kaydet"}
             </Text>
           </View>
+
+          {Platform.OS === "android" && (
+            <TouchableOpacity
+              style={[
+                styles.headerSaveButton,
+                saving && styles.saveButtonDisabled,
+              ]}
+              onPress={handleSave}
+              disabled={saving || loadingRecord}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.headerSaveButtonText}>
+                {saving ? "..." : "Kaydet"}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
+
         <ScrollView
           contentContainerStyle={[
             styles.container,
@@ -294,12 +333,12 @@ export default function ExpenseAddScreen() {
           ) : (
             <>
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Ürün Bilgileri</Text>
+                <Text style={styles.sectionTitle}>Firma Bilgileri</Text>
 
-                <Text style={styles.label}>Ürün / Parça Adı *</Text>
+                <Text style={styles.label}>Satıcı / Firma *</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="Örn. Michelin yaz lastiği"
+                  placeholder="Örn. Acısu Oto Lastik"
                   placeholderTextColor={COLORS.muted}
                   value={title}
                   onChangeText={setTitle}
@@ -333,41 +372,36 @@ export default function ExpenseAddScreen() {
                     );
                   })}
                 </View>
-
-                <Text style={styles.label}>Satıcı / Mağaza</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Örn. Lastikçi veya mağaza adı"
-                  placeholderTextColor={COLORS.muted}
-                  value={sellerName}
-                  onChangeText={setSellerName}
-                />
               </View>
 
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Alış Bilgileri</Text>
 
                 <Text style={styles.label}>Alış Tarihi</Text>
-                <TouchableOpacity
-                  style={styles.input}
-                  onPress={() => setShowDatePicker(true)}
-                >
-                  <Text style={styles.inputValue}>
-                    {formatDate(purchaseDate)}
-                  </Text>
-                </TouchableOpacity>
 
-                {showDatePicker && (
+                {Platform.OS === "ios" ? (
                   <DateTimePicker
                     value={purchaseDate}
                     mode="date"
-                    display={Platform.OS === "ios" ? "spinner" : "default"}
+                    display="compact"
+                    locale="tr-TR"
+                    themeVariant={theme === "dark" ? "dark" : "light"}
                     maximumDate={new Date()}
-                    onChange={(event, selectedDate) => {
-                      setShowDatePicker(Platform.OS === "ios");
-                      if (selectedDate) setPurchaseDate(selectedDate);
+                    onValueChange={(_, selectedDate) => {
+                      if (selectedDate) {
+                        setPurchaseDate(selectedDate);
+                      }
                     }}
                   />
+                ) : (
+                  <TouchableOpacity
+                    style={styles.input}
+                    onPress={openDatePicker}
+                  >
+                    <Text style={styles.inputValue}>
+                      {formatDate(purchaseDate)}
+                    </Text>
+                  </TouchableOpacity>
                 )}
 
                 <Text style={styles.label}>Alış Kilometresi</Text>
@@ -384,7 +418,7 @@ export default function ExpenseAddScreen() {
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Fiyat Bilgileri</Text>
 
-                <Text style={styles.label}>Ürün / Parça Fiyatı (₺) *</Text>
+                <Text style={styles.label}>Ürün / Parça Fiyatı (₺)</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="0,00"
@@ -425,20 +459,25 @@ export default function ExpenseAddScreen() {
                 />
               </View>
 
-              <TouchableOpacity
-                style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-                onPress={handleSave}
-                disabled={saving}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.saveButtonText}>
-                  {saving
-                    ? "Kaydediliyor..."
-                    : isEditMode
-                      ? "Değişiklikleri Kaydet"
-                      : "Masrafı Kaydet"}
-                </Text>
-              </TouchableOpacity>
+              {Platform.OS === "ios" && (
+                <TouchableOpacity
+                  style={[
+                    styles.saveButton,
+                    saving && styles.saveButtonDisabled,
+                  ]}
+                  onPress={handleSave}
+                  disabled={saving}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.saveButtonText}>
+                    {saving
+                      ? "Kaydediliyor..."
+                      : isEditMode
+                        ? "Değişiklikleri Kaydet"
+                        : "Masrafı Kaydet"}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </>
           )}
         </ScrollView>
@@ -480,6 +519,22 @@ const createStyles = (
       marginRight: scaleSize(14),
       borderWidth: 1,
       borderColor: COLORS.border,
+    },
+    headerSaveButton: {
+      minWidth: scaleSize(78),
+      height: scaleSize(42),
+      paddingHorizontal: scaleSize(12),
+      borderRadius: scaleSize(12),
+      backgroundColor: COLORS.primary,
+      alignItems: "center",
+      justifyContent: "center",
+      marginLeft: scaleSize(8),
+    },
+
+    headerSaveButtonText: {
+      color: "#FFFFFF",
+      fontSize: scaleFont(14),
+      fontWeight: "800",
     },
     backText: {
       color: COLORS.text,

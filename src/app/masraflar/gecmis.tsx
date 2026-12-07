@@ -20,6 +20,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -69,6 +70,7 @@ export default function ExpenseHistoryScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const loadRecords = useCallback(async () => {
     if (authLoading) return;
@@ -138,10 +140,27 @@ export default function ExpenseHistoryScreen() {
     }, [loadRecords]),
   );
 
-  const filteredRecords =
-    selectedCategory === "all"
-      ? records
-      : records.filter((record) => record.category === selectedCategory);
+  const filteredRecords = records.filter((record) => {
+    const matchesCategory =
+      selectedCategory === "all" || record.category === selectedCategory;
+
+    const query = searchQuery.trim().toLocaleLowerCase("tr-TR");
+
+    const categoryLabel =
+      EXPENSE_CATEGORIES.find((item) => item.value === record.category)
+        ?.label ?? "Diğer";
+
+    const searchableText = [
+      record.title,
+      record.notes ?? "",
+      categoryLabel,
+      record.purchaseKm?.toString() ?? "",
+    ]
+      .join(" ")
+      .toLocaleLowerCase("tr-TR");
+
+    return matchesCategory && searchableText.includes(query);
+  });
 
   const totalExpense = records.reduce(
     (sum, record) => sum + record.price + (record.laborPrice ?? 0),
@@ -234,23 +253,22 @@ export default function ExpenseHistoryScreen() {
 
           return `
           <tr>
-            <td class="product">${escapeHtml(record.title)}</td>
-            <td>${escapeHtml(category?.label ?? "Diğer")}</td>
-            <td>${escapeHtml(record.sellerName || "Belirtilmedi")}</td>
-            <td class="center">${escapeHtml(formatDate(record.purchaseDate))}</td>
-            <td class="center">
-              ${
-                record.purchaseKm != null
-                  ? `${record.purchaseKm.toLocaleString("tr-TR")} KM`
-                  : "—"
-              }
-            </td>
-            <td class="money">${formatPdfCurrency(record.price)}</td>
-            <td class="money">
-              ${formatPdfCurrency(record.laborPrice ?? 0)}
-            </td>
-            <td class="money total">${formatPdfCurrency(total)}</td>
-          </tr>
+  <td class="product">${escapeHtml(record.title)}</td>
+  <td>${escapeHtml(category?.label ?? "Diğer")}</td>
+  <td class="center">${escapeHtml(formatDate(record.purchaseDate))}</td>
+  <td class="center">
+    ${
+      record.purchaseKm != null
+        ? `${record.purchaseKm.toLocaleString("tr-TR")} KM`
+        : "—"
+    }
+  </td>
+  <td class="money">${formatPdfCurrency(record.price)}</td>
+  <td class="money">
+    ${formatPdfCurrency(record.laborPrice ?? 0)}
+  </td>
+  <td class="money total">${formatPdfCurrency(total)}</td>
+</tr>
         `;
         })
         .join("");
@@ -433,26 +451,24 @@ export default function ExpenseHistoryScreen() {
 
         <table>
           <colgroup>
-            <col style="width: 16%;" />
-            <col style="width: 12%;" />
-            <col style="width: 14%;" />
-            <col style="width: 10%;" />
-            <col style="width: 9%;" />
-            <col style="width: 13%;" />
-            <col style="width: 13%;" />
-            <col style="width: 13%;" />
-          </colgroup>
+  <col style="width: 19%;" />
+  <col style="width: 13%;" />
+  <col style="width: 11%;" />
+  <col style="width: 10%;" />
+  <col style="width: 14%;" />
+  <col style="width: 14%;" />
+  <col style="width: 19%;" />
+</colgroup>
 
           <thead>
             <tr>
-              <th>Ürün / Parça</th>
-              <th>Kategori</th>
-              <th>Satıcı</th>
-              <th>Alış Tarihi</th>
-              <th>KM</th>
-              <th>Parça Fiyatı</th>
-              <th>İşçilik</th>
-              <th>Genel Toplam</th>
+              <th>Satıcı / Firma</th>
+<th>Kategori</th>
+<th>Alış Tarihi</th>
+<th>KM</th>
+<th>Parça Fiyatı</th>
+<th>İşçilik</th>
+<th>Genel Toplam</th>
             </tr>
           </thead>
 
@@ -509,7 +525,7 @@ export default function ExpenseHistoryScreen() {
         <View style={styles.headerTextContainer}>
           <Text style={styles.headerTitle}>Masraf Geçmişi</Text>
           <Text style={styles.headerSubtitle}>
-            Aracına aldığın ürün ve parçalar
+            Araç bakım, parça ve servis masrafların
           </Text>
         </View>
 
@@ -555,6 +571,19 @@ export default function ExpenseHistoryScreen() {
             {formatCurrency(totalExpense)}
           </Text>
           <Text style={styles.summaryDescription}>{records.length} kayıt</Text>
+        </View>
+
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Firma, kategori, açıklama veya KM ara..."
+            placeholderTextColor={COLORS.muted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoCorrect={false}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+          />
         </View>
 
         <Text style={styles.sectionTitle}>Kategoriler</Text>
@@ -676,12 +705,6 @@ export default function ExpenseHistoryScreen() {
                     </View>
                   )}
                 </View>
-
-                {!!record.sellerName && (
-                  <Text style={styles.sellerText}>
-                    Satıcı: {record.sellerName}
-                  </Text>
-                )}
 
                 <View style={styles.priceDetails}>
                   <View style={styles.priceDetailRow}>
@@ -926,11 +949,6 @@ const createStyles = (
       fontSize: scaleFont(12),
       fontWeight: "700",
     },
-    sellerText: {
-      color: COLORS.muted,
-      fontSize: scaleFont(11),
-      marginTop: scaleSize(12),
-    },
     notesText: {
       color: COLORS.muted,
       fontSize: scaleFont(12),
@@ -1041,5 +1059,20 @@ const createStyles = (
       color: COLORS.icon,
       fontSize: scaleFont(25),
       fontWeight: "800",
+    },
+    searchContainer: {
+      backgroundColor: COLORS.surface,
+      borderRadius: scaleSize(13),
+      borderWidth: 1,
+      borderColor: COLORS.border,
+      marginBottom: scaleSize(20),
+      paddingHorizontal: scaleSize(14),
+    },
+
+    searchInput: {
+      color: COLORS.text,
+      fontSize: scaleFont(13),
+      height: scaleSize(48),
+      paddingVertical: 0,
     },
   });

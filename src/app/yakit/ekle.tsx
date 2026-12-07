@@ -107,7 +107,7 @@ export default function FuelAddScreen() {
   const [endKm, setEndKm] = useState("");
   const [liters, setLiters] = useState("");
   const [pricePerLiter, setPricePerLiter] = useState("");
-  const [notes, setNotes] = useState("");
+  const [stationName, setStationName] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -175,7 +175,7 @@ export default function FuelAddScreen() {
           );
           setLiters(String(record.liters));
           setPricePerLiter(String(record.pricePerLiter));
-          setNotes(record.notes ?? "");
+          setStationName(record.stationName ?? "");
         }
       } catch (error) {
         console.error("Yakıt kaydı yüklenemedi:", error);
@@ -285,7 +285,8 @@ export default function FuelAddScreen() {
         totalPrice: Number((litersValue * priceValue).toFixed(2)),
         distanceSinceLastFill: existingRecord?.distanceSinceLastFill ?? null,
         consumptionPer100Km: existingRecord?.consumptionPer100Km ?? null,
-        notes: notes.trim(),
+        stationName: stationName.trim(),
+        notes: "",
         createdAt: existingRecord?.createdAt ?? new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -376,7 +377,24 @@ export default function FuelAddScreen() {
           {isEditing ? "YAKIT KAYDINI DÜZENLE" : "YAKIT EKLE"}
         </Text>
 
-        <View style={styles.headerRight} />
+        {Platform.OS === "android" ? (
+          <Pressable
+            style={[
+              styles.headerSaveButton,
+              saving && styles.saveButtonDisabled,
+            ]}
+            onPress={handleSave}
+            disabled={saving || loading}
+          >
+            {saving ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <Text style={styles.headerSaveButtonText}>Kaydet</Text>
+            )}
+          </Pressable>
+        ) : (
+          <View style={styles.headerRight} />
+        )}
       </View>
 
       <KeyboardAvoidingView
@@ -446,7 +464,7 @@ export default function FuelAddScreen() {
           )}
 
           {renderInput(
-            "Bittiğinde KM (İsteğe bağlı)",
+            "Bittiğinde KM",
             endKm,
             setEndKm,
             "Yakıt bitince kilometreyi girin",
@@ -455,7 +473,7 @@ export default function FuelAddScreen() {
 
           <View style={styles.inputRow}>
             <View style={styles.inputColumn}>
-              {renderInput("Alınan Yakıt", liters, setLiters, "Örn. 40", {
+              {renderInput("Yakıt Litresi", liters, setLiters, "Örn. 40", {
                 keyboardType: "decimal-pad",
                 suffix: "L",
               })}
@@ -481,21 +499,20 @@ export default function FuelAddScreen() {
             <Text style={styles.totalValue}>{formatCurrency(totalPrice)}</Text>
           </View>
 
-          <Text style={styles.sectionTitle}>EK BİLGİLER</Text>
+          <View style={styles.stationCard}>
+            <Text style={styles.stationTitle}>Akaryakıt İstasyonu</Text>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Açıklama (İsteğe bağlı)</Text>
-            <TextInput
-              style={styles.notesInput}
-              value={notes}
-              onChangeText={setNotes}
-              placeholder="İstasyon, dolum veya diğer notlar..."
-              placeholderTextColor={COLORS.muted}
-              multiline
-              textAlignVertical="top"
-              maxLength={500}
-              selectionColor={COLORS.primary}
-            />
+            <View style={styles.inputWrapper}>
+              <TextInput
+                style={styles.input}
+                value={stationName}
+                onChangeText={setStationName}
+                placeholder="Örn. Petrol Ofisi"
+                placeholderTextColor={COLORS.muted}
+                maxLength={60}
+                selectionColor={COLORS.primary}
+              />
+            </View>
           </View>
 
           <View style={styles.infoCard}>
@@ -508,26 +525,28 @@ export default function FuelAddScreen() {
           </View>
         </ScrollView>
 
-        <View
-          style={[
-            styles.bottomContainer,
-            { paddingHorizontal: horizontalPadding },
-          ]}
-        >
-          <Pressable
-            style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-            onPress={handleSave}
-            disabled={saving}
+        {Platform.OS === "ios" && (
+          <View
+            style={[
+              styles.bottomContainer,
+              { paddingHorizontal: horizontalPadding },
+            ]}
           >
-            {saving ? (
-              <ActivityIndicator color={COLORS.text} />
-            ) : (
-              <Text style={styles.saveButtonText}>
-                {isEditing ? "Değişiklikleri Kaydet" : "Yakıt Kaydını Kaydet"}
-              </Text>
-            )}
-          </Pressable>
-        </View>
+            <Pressable
+              style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+              onPress={handleSave}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color={COLORS.text} />
+              ) : (
+                <Text style={styles.saveButtonText}>
+                  {isEditing ? "Değişiklikleri Kaydet" : "Yakıt Kaydını Kaydet"}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -587,6 +606,21 @@ const createStyles = (
     },
     headerRight: {
       width: scaleSize(38),
+    },
+    headerSaveButton: {
+      minWidth: scaleSize(78),
+      height: scaleSize(40),
+      paddingHorizontal: scaleSize(12),
+      borderRadius: scaleSize(12),
+      backgroundColor: COLORS.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+
+    headerSaveButtonText: {
+      color: "#FFFFFF",
+      fontSize: scaleFont(13),
+      fontWeight: "800",
     },
     scrollContent: {
       paddingTop: scaleSize(16),
@@ -797,5 +831,20 @@ const createStyles = (
       color: COLORS.text,
       fontSize: scaleFont(13),
       fontWeight: "800",
+    },
+    stationCard: {
+      backgroundColor: COLORS.surfaceLight,
+      borderWidth: 1,
+      borderColor: COLORS.primary,
+      borderRadius: scaleSize(14),
+      padding: scaleSize(14),
+      marginBottom: scaleSize(17),
+    },
+
+    stationTitle: {
+      color: COLORS.primary,
+      fontSize: scaleFont(13),
+      fontWeight: "800",
+      marginBottom: scaleSize(10),
     },
   });

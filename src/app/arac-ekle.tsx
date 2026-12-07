@@ -3,6 +3,7 @@ import { useTheme, type ThemeColors } from "@/context/ThemeContext";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import {
   getActiveVehicle,
+  getPreviewVehicle,
   getVehicleStorage,
   savePreviewVehicle,
   saveVehicle,
@@ -55,6 +56,9 @@ export default function AracEkle() {
   const isAddMode = mode === "add";
   const isPreviewMode = mode === "preview";
 
+  const isPreviewEditMode = mode === "preview-edit";
+  const isGuestPreview = isPreviewMode || isPreviewEditMode;
+
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [modelYear, setModelYear] = useState("");
@@ -79,7 +83,7 @@ export default function AracEkle() {
       setLoadingVehicle(true);
 
       try {
-        if (!isAuthenticated && !isPreviewMode) {
+        if (!isAuthenticated && !isGuestPreview) {
           Alert.alert(
             "Ücretsiz Arabam Hesabı",
             "Araç eklemek veya düzenlemek için ücretsiz Arabam hesabı oluşturmalısınız.",
@@ -103,6 +107,45 @@ export default function AracEkle() {
         }
 
         if (isAddMode || isPreviewMode) {
+          return;
+        }
+
+        if (isPreviewEditMode) {
+          const vehicle = await getPreviewVehicle();
+
+          if (!isActive) return;
+
+          if (!vehicle) {
+            Alert.alert(
+              "Araç bulunamadı",
+              "Düzenlemek istediğin misafir aracı bulunamadı.",
+              [
+                {
+                  text: "Tamam",
+                  onPress: () => router.replace("/garaj"),
+                },
+              ],
+            );
+            return;
+          }
+
+          setBrand(vehicle.brand);
+          setModel(vehicle.model);
+          setModelYear(String(vehicle.modelYear));
+          setPlate(vehicle.plate);
+
+          const matchedColor = VEHICLE_COLORS.find(
+            (color) =>
+              color.value.toLowerCase() === vehicle.color.toLowerCase(),
+          );
+
+          setSelectedColor(
+            matchedColor ?? {
+              name: vehicle.colorName,
+              value: vehicle.color,
+            },
+          );
+
           return;
         }
 
@@ -171,12 +214,21 @@ export default function AracEkle() {
     return () => {
       isActive = false;
     };
-  }, [isAddMode, isPreviewMode, vehicleId, authLoading, isAuthenticated]);
+  }, [
+    isAddMode,
+    isPreviewMode,
+    isPreviewEditMode,
+    isGuestPreview,
+    vehicleId,
+    authLoading,
+    isAuthenticated,
+    router,
+  ]);
 
   const handleSave = async () => {
     if (authLoading) return;
 
-    if (!isAuthenticated && !isPreviewMode) {
+    if (!isAuthenticated && !isGuestPreview) {
       Alert.alert(
         "Ücretsiz Arabam Hesabı",
         "Araç kaydetmek için ücretsiz Arabam hesabı oluşturmalısınız.",
@@ -192,7 +244,7 @@ export default function AracEkle() {
     const km = Number(currentKm);
 
     if (
-      !isPreviewMode &&
+      !isGuestPreview &&
       currentKm.trim() !== "" &&
       (!Number.isSafeInteger(km) || km < 0)
     ) {
@@ -223,7 +275,7 @@ export default function AracEkle() {
     try {
       setSaving(true);
 
-      if (isPreviewMode) {
+      if (isGuestPreview) {
         const previewVehicle: PreviewVehicle = {
           brand: cleanBrand,
           model: cleanModel,
@@ -234,7 +286,13 @@ export default function AracEkle() {
         };
 
         await savePreviewVehicle(previewVehicle);
-        router.replace("/");
+
+        if (isPreviewEditMode) {
+          router.replace("/garaj");
+        } else {
+          router.replace("/");
+        }
+
         return;
       }
 
@@ -279,28 +337,59 @@ export default function AracEkle() {
         <View
           style={[styles.content, { paddingHorizontal: horizontalPadding }]}
         >
-          <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Text style={styles.backText}>‹ Geri</Text>
-          </Pressable>
+          <View style={styles.topBar}>
+            <Pressable
+              onPress={() => router.back()}
+              style={[
+                styles.backButton,
+                Platform.OS === "android" && styles.androidBackButton,
+              ]}
+            >
+              <Text style={styles.backText}>‹ Geri</Text>
+            </Pressable>
+
+            {Platform.OS === "android" && (
+              <Pressable
+                onPress={handleSave}
+                disabled={saving || loadingVehicle}
+                style={[
+                  styles.headerSaveButton,
+                  (saving || loadingVehicle) && styles.disabled,
+                ]}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.headerSaveButtonText}>
+                    {isPreviewMode ? "Başla" : "Kaydet"}
+                  </Text>
+                )}
+              </Pressable>
+            )}
+          </View>
 
           <Text style={styles.eyebrow}>
-            {isPreviewMode
+            {isGuestPreview
               ? "ARABAM • MİSAFİR ÖN İZLEME"
               : "ARABAM • ARAÇ PROFİLİ"}
           </Text>
 
           <Text style={styles.title}>
-            {isPreviewMode
-              ? "Aracını Tanıyalım"
-              : existingVehicle
-                ? "Araç Bilgilerini Düzenle"
-                : "Aracını Tanıyalım"}
+            {isPreviewEditMode
+              ? "Değişiklikleri Kaydet"
+              : isPreviewMode
+                ? "Ön İzlemeye Başla"
+                : existingVehicle
+                  ? "Değişiklikleri Kaydet"
+                  : "Aracımı Kaydet"}
           </Text>
 
           <Text style={styles.subtitle}>
-            {isPreviewMode
-              ? "Aracının bilgilerini girerek Arabam uygulamasını keşfetmeye başla."
-              : "Araç bilgilerini girerek sana özel yönetim panelini oluştur."}
+            {isPreviewEditMode
+              ? "Misafir aracının bilgilerini güncelleyebilirsin."
+              : isPreviewMode
+                ? "Aracının bilgilerini girerek Arabam uygulamasını keşfetmeye başla."
+                : "Araç bilgilerini girerek sana özel yönetim panelini oluştur."}
           </Text>
 
           <ScrollView
@@ -354,7 +443,7 @@ export default function AracEkle() {
                 styles={styles}
               />
 
-              {!isPreviewMode && (
+              {!isGuestPreview && (
                 <Field
                   label="Araç Alındığındaki Kilometre"
                   placeholder="Örn. 125000"
@@ -413,29 +502,31 @@ export default function AracEkle() {
             </Text>
           </ScrollView>
 
-          <View style={styles.bottomActions}>
-            <Pressable
-              onPress={handleSave}
-              disabled={saving || loadingVehicle}
-              style={({ pressed }) => [
-                styles.saveButton,
-                pressed && styles.pressed,
-                saving && styles.disabled,
-              ]}
-            >
-              {saving ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.saveButtonText}>
-                  {isPreviewMode
-                    ? "Ön İzlemeye Başla"
-                    : existingVehicle
-                      ? "Değişiklikleri Kaydet"
-                      : "Aracımı Kaydet"}
-                </Text>
-              )}
-            </Pressable>
-          </View>
+          {Platform.OS === "ios" && (
+            <View style={styles.bottomActions}>
+              <Pressable
+                onPress={handleSave}
+                disabled={saving || loadingVehicle}
+                style={({ pressed }) => [
+                  styles.saveButton,
+                  pressed && styles.pressed,
+                  saving && styles.disabled,
+                ]}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.saveButtonText}>
+                    {isPreviewMode
+                      ? "Ön İzlemeye Başla"
+                      : existingVehicle
+                        ? "Değişiklikleri Kaydet"
+                        : "Aracımı Kaydet"}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -504,6 +595,31 @@ const createStyles = (
       paddingVertical: scaleSize(9),
       paddingRight: scaleSize(16),
       marginBottom: scaleSize(24),
+    },
+    topBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+
+    androidBackButton: {
+      marginBottom: 0,
+    },
+
+    headerSaveButton: {
+      minWidth: scaleSize(82),
+      height: scaleSize(42),
+      paddingHorizontal: scaleSize(14),
+      borderRadius: scaleSize(12),
+      backgroundColor: COLORS.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+
+    headerSaveButtonText: {
+      color: "#FFFFFF",
+      fontFamily: "Oswald-Bold",
+      fontSize: scaleFont(14),
     },
     backText: {
       color: COLORS.primary,

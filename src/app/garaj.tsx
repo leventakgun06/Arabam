@@ -1,5 +1,6 @@
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import {
+  deletePreviewVehicle,
   deleteVehicle,
   getPreviewVehicle,
   getVehicleStorage,
@@ -160,6 +161,52 @@ export default function Garaj() {
         returnTo: "garage",
       },
     });
+  };
+
+  const handleEditPreviewVehicle = () => {
+    router.push({
+      pathname: "/arac-ekle",
+      params: {
+        mode: "preview-edit",
+        returnTo: "garage",
+      },
+    });
+  };
+
+  const handleDeletePreviewVehicle = () => {
+    Alert.alert(
+      "Ön İzleme Aracını Sil",
+      `${previewVehicle?.brand ?? ""} ${previewVehicle?.model ?? ""} aracını silmek istediğine emin misin? Bu işlem geri alınamaz.`,
+      [
+        {
+          text: "Vazgeç",
+          style: "cancel",
+        },
+        {
+          text: "Aracı Sil",
+          style: "destructive",
+          onPress: () => {
+            void confirmDeletePreviewVehicle();
+          },
+        },
+      ],
+    );
+  };
+
+  const confirmDeletePreviewVehicle = async () => {
+    try {
+      setBusyVehicleId("preview");
+
+      await deletePreviewVehicle();
+      setPreviewVehicle(null);
+
+      Alert.alert("Araç silindi", "Ön izleme aracın başarıyla silindi.");
+    } catch (error) {
+      console.error("Ön izleme aracı silinemedi:", error);
+      Alert.alert("Hata", "Araç silinemedi. Lütfen tekrar dene.");
+    } finally {
+      setBusyVehicleId(null);
+    }
   };
 
   const handleDeleteVehicle = (vehicle: VehicleProfile) => {
@@ -440,7 +487,37 @@ export default function Garaj() {
                   </Text>
                 </View>
               </View>
+              <View style={styles.cardActions}>
+                <Pressable
+                  onPress={handleEditPreviewVehicle}
+                  disabled={busyVehicleId !== null}
+                  style={({ pressed }) => [
+                    styles.actionButton,
+                    styles.editButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[styles.actionText, styles.editActionText]}>
+                    Düzenle
+                  </Text>
+                </Pressable>
 
+                <Pressable
+                  onPress={handleDeletePreviewVehicle}
+                  disabled={busyVehicleId !== null}
+                  style={({ pressed }) => [
+                    styles.actionButton,
+                    styles.deleteButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  {busyVehicleId === "preview" ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.actionText}>Sil</Text>
+                  )}
+                </Pressable>
+              </View>
               <Text style={styles.emptyText}>
                 Araç bilgilerin ön izleme amacıyla gösteriliyor. Araç yönetimi
                 ve diğer özellikleri kullanmak için ücretsiz Arabam hesabı

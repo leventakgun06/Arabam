@@ -1,6 +1,10 @@
 import { useAuth } from "@/context/AuthContext";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
-import { getMaintenanceRecords } from "@/services/maintenanceStorage";
+import {
+  deleteMaintenanceRecord,
+  getMaintenanceRecords,
+} from "@/services/maintenanceStorage";
+import { cancelMaintenanceNotification } from "@/services/notificationService";
 import { getActiveVehicle, saveVehicle } from "@/services/vehicleStorage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -188,6 +192,49 @@ export default function BakimIndex() {
     }
   };
 
+  const handleDeleteMaintenance = (record: MaintenanceRecord) => {
+    Alert.alert(
+      "Bakım Kaydını Sil",
+      `"${record.title}" bakım kaydını silmek istediğine emin misin? Bu işlem geri alınamaz.`,
+      [
+        { text: "Vazgeç", style: "cancel" },
+        {
+          text: "Sil",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              try {
+                await deleteMaintenanceRecord(record.id);
+
+                if (record.dateNotificationId) {
+                  try {
+                    await cancelMaintenanceNotification(
+                      record.dateNotificationId,
+                    );
+                  } catch (notificationError) {
+                    console.error(
+                      "Bakım bildirimi silinemedi:",
+                      notificationError,
+                    );
+                  }
+                }
+
+                setRecords((previous) =>
+                  previous.filter((item) => item.id !== record.id),
+                );
+
+                Alert.alert("Başarılı", "Bakım kaydı silindi.");
+              } catch (error) {
+                console.error("Bakım kaydı silinemedi:", error);
+                Alert.alert("Hata", "Bakım kaydı silinemedi.");
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
   const trackingRecord = [...records]
     .filter((record) => record.nextDueKm != null)
     .sort(
@@ -372,6 +419,31 @@ export default function BakimIndex() {
                           ? `${Math.abs(remainingKm).toLocaleString("tr-TR")} KM gecikti`
                           : `${remainingKm.toLocaleString("tr-TR")} KM`}
                     </Text>
+                  </View>
+                  <View style={styles.recordActions}>
+                    <Pressable
+                      style={styles.editRecordButton}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/bakim/ekle",
+                          params: {
+                            recordId: trackingRecord.id,
+                            ...(trackingRecord.category
+                              ? { category: trackingRecord.category }
+                              : {}),
+                          },
+                        })
+                      }
+                    >
+                      <Text style={styles.editRecordButtonText}>✎ Düzenle</Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={styles.deleteRecordButton}
+                      onPress={() => handleDeleteMaintenance(trackingRecord)}
+                    >
+                      <Text style={styles.deleteRecordButtonText}>Sil</Text>
+                    </Pressable>
                   </View>
                 </View>
               )}
@@ -973,5 +1045,42 @@ const createStyles = (
       fontWeight: "700",
       lineHeight: scaleSize(32),
       marginTop: scaleSize(-3),
+    },
+    recordActions: {
+      flexDirection: "row",
+      gap: scaleSize(10),
+      marginTop: scaleSize(16),
+    },
+
+    editRecordButton: {
+      flex: 1,
+      minHeight: scaleSize(43),
+      backgroundColor: COLORS.primary,
+      borderRadius: scaleSize(11),
+      alignItems: "center",
+      justifyContent: "center",
+    },
+
+    editRecordButtonText: {
+      color: "#FFFFFF",
+      fontSize: scaleFont(13),
+      fontWeight: "800",
+    },
+
+    deleteRecordButton: {
+      minWidth: scaleSize(90),
+      minHeight: scaleSize(43),
+      backgroundColor: isDark ? "#351D28" : "#FFF0F0",
+      borderWidth: 1,
+      borderColor: STATUS_COLORS.danger,
+      borderRadius: scaleSize(11),
+      alignItems: "center",
+      justifyContent: "center",
+    },
+
+    deleteRecordButtonText: {
+      color: STATUS_COLORS.danger,
+      fontSize: scaleFont(13),
+      fontWeight: "800",
     },
   });
